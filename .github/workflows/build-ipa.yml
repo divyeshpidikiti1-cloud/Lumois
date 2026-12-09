@@ -1,0 +1,44 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build iOS App
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Unzip Project Files
+        run: |
+          ZIP_FILE=$(find . -name "*.zip" | head -n 1)
+          unzip "$ZIP_FILE" -d extracted
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: |
+          cd extracted/Lumo-iOS
+          xcodegen generate
+
+      - name: Build App Archive
+        run: |
+          cd extracted/Lumo-iOS
+          xcodebuild -project Lumo.xcodeproj -scheme Lumo -sdk iphoneos -configuration Release archive -archivePath build/Lumo.xcarchive CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+
+      - name: Create Payload and Zip IPA
+        run: |
+          cd extracted/Lumo-iOS
+          mkdir -p Payload
+          cp -r build/Lumo.xcarchive/Products/Applications/Lumo.app Payload/
+          zip -r Lumo.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lumo-IPA
+          path: extracted/Lumo-iOS/Lumo.ipa
